@@ -1,11 +1,6 @@
 #include <stdio.h>
 #include <windows.h>
-
-struct Header {
-    size_t size;
-    int is_free; // 0 if the memory block is allocated, 1 if it is free to use
-    struct Header *next;
-};
+#include "allocator.h"
 
 struct Header *free_list_head = NULL;
 
@@ -35,12 +30,37 @@ void heap_init()
     free_list_head = current; // Setting the head of the free list to the first block
 }
 
+void *memory_alloc(size_t size)
+{
+    // checking if memory chunk is there
+    if(free_list_head == NULL) {
+        heap_init();
+    }
+
+    // finding the suitable block of memory 
+    struct Header *temp = find_memory(size);
+
+    if(temp == NULL) {
+        printf("Failed to find a suitable block!");
+        return;
+    }
+
+    struct Header *block = temp;
+    
+    // Splitting the block in case it exceeds the thereshold
+    if(block->size > size + sizeof(struct Header)) {
+        split_memory(block, size);
+    }
+
+    return (void *)((char *)block + sizeof(struct Header));
+}
+
 struct Header *find_memory(size_t size)
 {
    struct Header *current = free_list_head;
 
    while(current) {
-    if(current->is_free == 1 && current->size >= size) {
+    if(current->is_free == 1 && current->size >= size + sizeof(struct Header)) {
         return current;
     } 
     current = current->next;
@@ -48,7 +68,8 @@ struct Header *find_memory(size_t size)
    return NULL; // No suitable block found
 }
 
-void split_memory(struct Header *block, size_t size) {
+void split_memory(struct Header *block, size_t size) 
+{
     //Forming a new block by carving the original block
       struct Header *new_block = (struct Header *)((char *)block + sizeof(struct Header) + size);
       new_block->is_free = 1;
@@ -59,4 +80,51 @@ void split_memory(struct Header *block, size_t size) {
       block->next = new_block;
       block->size = size + (sizeof(struct Header));
       block->is_free = 0;
+}
+
+void free_memory(void *ptr)
+{
+    // Guarding the NULL condition
+    if(ptr == NULL) {
+        return;
+    }
+
+    // Falling back to the header
+    struct Header *header = (struct Header*)((char*)ptr - sizeof(struct Header));
+
+    // reconfiguring the header
+    header->is_free = 1;
+
+    //coalensing 
+    while (header->next != NULL && header->next->is_free == 1) {
+    header->size += header->next->size;
+    header->next = header->next->next;
+   }
+}
+
+void *memory_realloc(void *ptr, size_t size)
+{    
+    // Moving back to the header from payload
+    struct Header *block = (struct Header *)((char *)ptr - sizeof(struct Header));
+    
+    //For expansion 
+    
+    //Checking if the block is already sufficient
+    if(block->size >= size + sizeof(struct Header)) {
+        return ptr;
+    }
+
+    // Coalensing with the next block if the current block is not sufficient
+    // Checking if coalensing is possible
+    if(block->next != NULL && block->next->is_free == 1 && block->next->size + block->size >= size + sizeof(struct Header)) {
+        block->size += block->next->size;
+        block->next->is_free = 0;
+        block->next = block->next->next;
+        return ptr;
+    }
+  
+    if(block->size - size - sizeof(struct Header) >= sizeof(struct Header)) {
+       split_memory(block, size); // splitting the extra memory to create a new block
+       return ptr;
+    }
 }
