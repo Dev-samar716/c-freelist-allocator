@@ -30,31 +30,6 @@ void heap_init()
     free_list_head = current; // Setting the head of the free list to the first block
 }
 
-void *memory_alloc(size_t size)
-{
-    // checking if memory chunk is there
-    if(free_list_head == NULL) {
-        heap_init();
-    }
-
-    // finding the suitable block of memory 
-    struct Header *temp = find_memory(size);
-
-    if(temp == NULL) {
-        printf("Failed to find a suitable block!");
-        return;
-    }
-
-    struct Header *block = temp;
-    
-    // Splitting the block in case it exceeds the thereshold
-    if(block->size > size + sizeof(struct Header)) {
-        split_memory(block, size);
-    }
-
-    return (void *)((char *)block + sizeof(struct Header));
-}
-
 struct Header *find_memory(size_t size)
 {
    struct Header *current = free_list_head;
@@ -80,6 +55,31 @@ void split_memory(struct Header *block, size_t size)
       block->next = new_block;
       block->size = size + (sizeof(struct Header));
       block->is_free = 0;
+}
+
+void *memory_alloc(size_t size)
+{
+    // checking if memory chunk is there
+    if(free_list_head == NULL) {
+        heap_init();
+    }
+
+    // finding the suitable block of memory 
+    struct Header *temp = find_memory(size);
+
+    if(temp == NULL) {
+        printf("Failed to find a suitable block!");
+        return NULL;
+    }
+
+    struct Header *block = temp;
+    
+    // Splitting the block in case it exceeds the thereshold
+    if(block->size > size + sizeof(struct Header)) {
+        split_memory(block, size);
+    }
+
+    return (void *)((char *)block + sizeof(struct Header));
 }
 
 void free_memory(void *ptr)
@@ -108,7 +108,7 @@ void *memory_realloc(void *ptr, size_t size)
     struct Header *block = (struct Header *)((char *)ptr - sizeof(struct Header));
     
     //For expansion 
-    
+
     //Checking if the block is already sufficient
     if(block->size >= size + sizeof(struct Header)) {
         return ptr;

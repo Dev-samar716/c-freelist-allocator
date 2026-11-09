@@ -4,14 +4,6 @@
 
 int main() {
     printf("=== Starting Custom Win32 Allocator Test ===\n\n-");
-
-    // 1. Initialize the heap using VirtualAlloc
-    if (heap_init() != 0) {
-        printf("Failed to initialize heap!\n");
-        return 1;
-    }
-    printf("[+] Heap initialized successfully.\n\n");
-
     // 2. Test Allocation 1
     printf("Allocating Block 1 (64 bytes payload)...\n");
     char *block1 = (char *)memory_alloc(64);
@@ -20,11 +12,11 @@ int main() {
         return 1;
     }
     
-    // Write actual data to the payload to prove pointer arithmetic is safe
+    // Writing actual data to the payload to prove pointer arithmetic is safe
     strcpy(block1, "Hello from my custom Win32 heap allocator!");
     printf("Data stored in Block 1: \"%s\"\n\n", block1);
 
-    // 3. Test Allocation 2 (should trigger your split logic)
+    // 3. Test Allocation 2
     printf("Allocating Block 2 (128 bytes payload)...\n");
     char *block2 = (char *)memory_alloc(128);
     if (block2 == NULL) {
@@ -36,7 +28,7 @@ int main() {
 
     // 4. Test Freeing and Coalescing / Reuse
     printf("Freeing Block 1...\n");
-    free_memory(block1); // Or whatever your free function is named
+    free_memory(block1); 
 
     printf("Allocating Block 3 (32 bytes payload) - should reuse/split Block 1's old space...\n");
     char *block3 = (char *)memory_alloc(32);
