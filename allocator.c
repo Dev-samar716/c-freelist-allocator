@@ -26,6 +26,7 @@ void heap_init()
     current->size = total_size;
     current->is_free = 1;
     current->next = NULL;
+    current->prev = NULL;
 
     free_list_head = current; // Setting the head of the free list to the first block
 }
@@ -50,6 +51,7 @@ void split_memory(struct Header *block, size_t size)
       new_block->is_free = 1;
       new_block->size = (block->size - size) - (sizeof(struct Header));
       new_block->next = block->next;
+      new_block->prev = block;
 
       // reconfiguring the original block
       block->next = new_block;
@@ -77,6 +79,8 @@ void *memory_alloc(size_t size)
     // Splitting the block in case it exceeds the thereshold
     if(block->size > size + sizeof(struct Header)) {
         split_memory(block, size);
+    } else {
+        block->is_free = 0;
     }
 
     return (void *)((char *)block + sizeof(struct Header));
@@ -95,10 +99,26 @@ void free_memory(void *ptr)
     // reconfiguring the header
     header->is_free = 1;
 
-    //coalensing 
+    // forward coalensing 
     while (header->next != NULL && header->next->is_free == 1) {
     header->size += header->next->size;
     header->next = header->next->next;
+
+    // Update the prev pointer of the next block if it exists
+    if (header->next != NULL) {
+        header->next->prev = header;
+    }
+   }
+
+    // backward coalensing
+    while (header->prev != NULL && header->prev->is_free == 1) {
+    header->size += header->prev->size;
+    header->prev = header->prev->prev;
+
+    // Update the next pointer of the previous block if it exists
+    if(header->prev != NULL) {
+        header->prev->next = header;
+    }
    }
 }
 

@@ -1,44 +1,68 @@
 #include <stdio.h>
-#include <string.h>
-#include "allocator.h"
+#include <stdlib.h>
+#include "windows.h"
 
 int main() {
-    printf("=== Starting Custom Win32 Allocator Test ===\n\n-");
-    // 2. Test Allocation 1
-    printf("Allocating Block 1 (64 bytes payload)...\n");
-    char *block1 = (char *)memory_alloc(64);
-    if (block1 == NULL) {
-        printf("Allocation 1 failed!\n");
-        return 1;
-    }
+   #define BATCH_SIZE 10000
+   #define ROUNDS 1000
+   LARGE_INTEGER frequency, start, end;
+   void *pointers[BATCH_SIZE];
+   double elapsed_seconds_dataset[ROUNDS];
+   double elapsed_seconds_sum = 0.0;
+   double elapsed_seconds_mean = 0.0;
     
-    // Writing actual data to the payload to prove pointer arithmetic is safe
-    strcpy(block1, "Hello from my custom Win32 heap allocator!");
-    printf("Data stored in Block 1: \"%s\"\n\n", block1);
+   // Checking if the API is working
+   if(!QueryPerformanceFrequency(&frequency)) {
+       fprintf(stderr, "QueryPerformanceFrequency failed: %lu\n", GetLastError());
+       return 1;
+   }
+    // Warm up round
+   for(int i = 0; i < BATCH_SIZE; i++) {
+       pointers[i] = malloc(64);
+   }
 
-    // 3. Test Allocation 2
-    printf("Allocating Block 2 (128 bytes payload)...\n");
-    char *block2 = (char *)memory_alloc(128);
-    if (block2 == NULL) {
-        printf("Allocation 2 failed!\n");
-        return 1;
-    }
-    strcpy(block2, "Second block data is looking solid.");
-    printf("Data stored in Block 2: \"%s\"\n\n", block2);
+   // Releasing all the memory allocated in the warm-up
+   for(int i = 0; i < BATCH_SIZE; i++) {
+       free(pointers[i]);
+   }
+   
+   // Core block starts from here
+   for(int j = 0; j < ROUNDS; j++) {
+   // Start the counter
+   QueryPerformanceCounter(&start);
+   
+   // Run the allocation function ten thousand times
+   for(int i = 0; i < BATCH_SIZE; i++) {
+       pointers[i] = malloc(64);
+   }
+   // end the counter
+   QueryPerformanceCounter(&end);
 
-    // 4. Test Freeing and Coalescing / Reuse
-    printf("Freeing Block 1...\n");
-    free_memory(block1); 
+   // free all the allocated memory(2MB)
+   for(int i = 0; i < BATCH_SIZE; i++) {
+       free(pointers[i]);
+   }
 
-    printf("Allocating Block 3 (32 bytes payload) - should reuse/split Block 1's old space...\n");
-    char *block3 = (char *)memory_alloc(32);
-    if (block3 == NULL) {
-        printf("Allocation 3 failed!\n");
-        return 1;
-    }
-    strcpy(block3, "Reused space!");
-    printf("Data stored in Block 3: \"%s\"\n\n", block3);
+   // Calculate elapsed time
+    LONGLONG elapsed_ticks = end.QuadPart - start.QuadPart;
 
-    printf("=== All tests passed successfully without crashing! ===\n");
-    return 0;
+    double elapsed_seconds =
+        (double)elapsed_ticks / frequency.QuadPart;
+    
+    elapsed_seconds_dataset[j] = elapsed_seconds;
+     
+   }
+
+   // Calculating the sum
+   for(int j = 0; j < ROUNDS; j++) {
+       elapsed_seconds_sum += elapsed_seconds_dataset[j];
+   }
+   // Calculating the mean
+      elapsed_seconds_mean = elapsed_seconds_sum / ROUNDS;
+    
+    // Print the results
+    printf("Total allocations: %d\n", BATCH_SIZE * ROUNDS);
+    printf("Total rounds: %d\n", ROUNDS);
+    printf("Mean time taken for %d allocations: %f seconds\n", BATCH_SIZE, elapsed_seconds_mean);
+
 }
